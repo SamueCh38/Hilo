@@ -28,7 +28,7 @@ class TutorialsScreen extends StatefulWidget {
 class _TutorialsScreenState extends State<TutorialsScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _createController = TextEditingController();
-  List> _tutorials = [];
+  List<Map<String, dynamic>> _tutorials = [];
 
   @override
   void initState() {

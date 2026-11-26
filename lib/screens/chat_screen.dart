@@ -11,12 +11,11 @@ import 'options_screen.dart';
 class _ChatTurn {
   final String userMessage;
   final HiloChatReply reply;
-  bool savedAsTutorial;
+  bool savedAsTutorial = false;
 
   _ChatTurn({
     required this.userMessage,
     required this.reply,
-    this.savedAsTutorial = false,
   });
 }
 
