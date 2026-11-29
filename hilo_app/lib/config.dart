@@ -4,6 +4,6 @@ class AppConfig {
   /// - Celular real: usa la IP de tu PC, por ejemplo:
   ///   flutter run --dart-define=API_URL=http://192.168.1.10:3000
   /// - Ya publicado (Render, etc.): pon aquí la URL https del backend.
-  static const String apiBaseUrl =
-      String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:3000');
+static const String apiBaseUrl =
+    String.fromEnvironment('API_URL', defaultValue: 'https://hilo-backend-o5bd.onrender.com');
 }
