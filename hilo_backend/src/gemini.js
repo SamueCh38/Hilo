@@ -6,6 +6,12 @@ const MODELS = [
 const RETRY_STATUS = [429, 500, 503];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
 async function callGemini({ system, contents, json = false }) {
   const key = process.env.GEMINI_API_KEY;
   if (!key || key === 'pon_aqui_tu_llave') {
