@@ -1,56 +1,50 @@
 // Comunicación con la API oficial de Google Gemini (sin librerías extra: usa fetch de Node 18+)
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-
-class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
+const MODELS = [
+  process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+  process.env.GEMINI_FALLBACK_MODEL, // opcional: modelo de respaldo
+].filter(Boolean);
+const RETRY_STATUS = [429, 500, 503];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function callGemini({ system, contents, json = false }) {
   const key = process.env.GEMINI_API_KEY;
   if (!key || key === 'pon_aqui_tu_llave') {
     throw new HttpError(500, 'Falta configurar GEMINI_API_KEY en el archivo .env del backend.');
   }
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents,
-      generationConfig: {
-        temperature: 0.6,
-        ...(json ? { responseMimeType: 'application/json' } : {}),
-      },
-    }),
-  });
-  if (!res.ok) {
-    const detail = await res.text();
-    console.error('Gemini respondió', res.status, detail);
-    throw new HttpError(502, 'Gemini no pudo responder en este momento.');
+  let lastStatus = 0;
+  for (const model of MODELS) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents,
+          generationConfig: {
+            temperature: 0.6,
+            ...(json ? { responseMimeType: 'application/json' } : {}),
+          },
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+        if (!text) throw new HttpError(502, 'Gemini no devolvió ninguna respuesta.');
+        return text;
+      }
+      lastStatus = res.status;
+      console.error(`Gemini (${model}) respondió ${res.status}:`, await res.text());
+      if (!RETRY_STATUS.includes(res.status)) break; // otro error: reintentar no sirve
+      await sleep(1500 * (attempt + 1));
+    }
   }
-  const data = await res.json();
-  const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
-  if (!text) throw new HttpError(502, 'Gemini no devolvió ninguna respuesta.');
-  return text;
-}
-
-const clip = (v, n = 300) => String(v ?? '').slice(0, n);
-
-function cleanProfile(p = {}) {
-  const edad = Number.parseInt(p.edad, 10);
-  return {
-    nombre: clip(p.nombre, 80),
-    edad: Number.isFinite(edad) && edad > 0 && edad < 120 ? edad : null,
-    escolaridad: clip(p.escolaridad, 80),
-    ubicacion: clip(p.ubicacion, 120),
-    trato: clip(p.trato, 20) || 'tú',
-    datosExtra: clip(p.datosExtra),
-    preferencias: clip(p.preferencias),
-    importante: clip(p.importante, 500),
-  };
+  throw new HttpError(
+    502,
+    RETRY_STATUS.includes(lastStatus)
+      ? 'Hilo tiene mucha demanda ahorita. Intenta de nuevo en un momento.'
+      : 'Gemini no pudo responder en este momento.'
+  );
 }
 
 function buildSystem(profile) {
