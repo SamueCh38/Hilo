@@ -12,6 +12,7 @@ class HttpError extends Error {
     this.status = status;
   }
 }
+
 async function callGemini({ system, contents, json = false }) {
   const key = process.env.GEMINI_API_KEY;
   if (!key || key === 'pon_aqui_tu_llave') {
@@ -51,6 +52,22 @@ async function callGemini({ system, contents, json = false }) {
       ? 'Hilo tiene mucha demanda ahorita. Intenta de nuevo en un momento.'
       : 'Gemini no pudo responder en este momento.'
   );
+}
+
+const clip = (v, n = 300) => String(v ?? '').slice(0, n);
+
+function cleanProfile(p = {}) {
+  const edad = Number.parseInt(p.edad, 10);
+  return {
+    nombre: clip(p.nombre, 80),
+    edad: Number.isFinite(edad) && edad > 0 && edad < 120 ? edad : null,
+    escolaridad: clip(p.escolaridad, 80),
+    ubicacion: clip(p.ubicacion, 120),
+    trato: clip(p.trato, 20) || 'tú',
+    datosExtra: clip(p.datosExtra),
+    preferencias: clip(p.preferencias),
+    importante: clip(p.importante, 500),
+  };
 }
 
 function buildSystem(profile) {
